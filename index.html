@@ -1,0 +1,17 @@
+import express from 'express';
+import LinkController from '../controllers/linkController.js';
+import { authenticate } from '../middleware/authMiddleware.js';
+
+const router = express.Router();
+
+// Protected routes - require authentication
+router.post('/', authenticate, LinkController.createLink);
+router.get('/', authenticate, LinkController.getUserLinks);
+router.get('/:id', authenticate, LinkController.getLinkById);
+router.put('/:id', authenticate, LinkController.updateLink);
+router.delete('/:id', authenticate, LinkController.deleteLink);
+
+// Public redirect route
+router.get('/redirect/:shortCode', LinkController.redirectLink);
+
+export default router;

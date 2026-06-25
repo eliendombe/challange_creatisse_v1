@@ -1,0 +1,446 @@
+# Frontend Hooks et Contextes
+
+Documentation complète des hooks React personnalisés et des contextes d'application.
+
+## 📋 Table des matières
+
+- [Installation et Configuration](#installation-et-configuration)
+- [Hooks Disponibles](#hooks-disponibles)
+  - [useAuth](#useauth)
+  - [useUser](#useuser)
+  - [useLinks](#uselinks)
+  - [useAdmin](#useadmin)
+- [Contextes](#contextes)
+  - [AuthContext](#authcontext)
+- [Exemples d'utilisation](#exemples-dutilisation)
+
+## 🚀 Installation et Configuration
+
+### 1. Envelopper l'application avec AuthProvider
+
+Dans `src/main.tsx` (déjà fait):
+
+```tsx
+import { AuthProvider } from "./contexts/AuthContext";
+
+createRoot(document.getElementById("root")!).render(
+  <AuthProvider>
+    <App />
+  </AuthProvider>
+);
+```
+
+### 2. Importer les hooks dans vos composants
+
+```tsx
+import { useAuth, useUser, useLinks, useAdmin } from "../hooks";
+// OU
+import { useAuth } from "../hooks/useAuth";
+```
+
+## 📚 Hooks Disponibles
+
+### useAuth
+
+Gère l'authentification et l'état de connexion de l'utilisateur.
+
+**Signature:**
+
+```ts
+const {
+  isAuthenticated,  // boolean - L'utilisateur est-il connecté?
+  isAdmin,          // boolean - L'utilisateur est-il administrateur?
+  user,             // object - Les données de l'utilisateur
+  loading,          // boolean - Opération en cours?
+  error,            // string | null - Message d'erreur
+  login,            // async function - Connecter l'utilisateur
+  register,         // async function - Enregistrer un nouvel utilisateur
+  logout            // function - Déconnecter l'utilisateur
+} = useAuth();
+```
+
+**Exemple:**
+
+```tsx
+import { useAuth } from "../hooks";
+
+function LoginPage() {
+  const { login, loading, error, isAuthenticated } = useAuth();
+
+  const handleLogin = async (email: string, password: string) => {
+    const result = await login(email, password);
+    if (result.success) {
+      // Rediriger vers le dashboard
+    }
+  };
+
+  if (isAuthenticated) {
+    return <Navigate to="/dashboard" />;
+  }
+
+  return (
+    <form onSubmit={(e) => {
+      e.preventDefault();
+      const email = e.target.email.value;
+      const password = e.target.password.value;
+      handleLogin(email, password);
+    }}>
+      <input type="email" name="email" required />
+      <input type="password" name="password" required />
+      {error && <p className="error">{error}</p>}
+      <button disabled={loading}>{loading ? "Connexion..." : "Se connecter"}</button>
+    </form>
+  );
+}
+```
+
+### useUser
+
+Gère les données du profil utilisateur et les statistiques personnelles.
+
+**Signature:**
+
+```ts
+const {
+  user,              // UserProfile | null - Données du profil
+  stats,             // UserStats | null - Statistiques de l'utilisateur
+  loading,           // boolean - Opération en cours?
+  error,             // string | null - Message d'erreur
+  updateProfile,     // async function - Mettre à jour le profil
+  fetchStats,        // async function - Charger les statistiques
+  refresh            // async function - Rafraîchir le profil
+} = useUser(true);   // autoFetch: true par défaut
+```
+
+**Exemple:**
+
+```tsx
+import { useUser } from "../hooks";
+
+function ProfilePage() {
+  const { user, loading, error, updateProfile } = useUser();
+
+  const handleUpdateProfile = async (newUsername: string) => {
+    const result = await updateProfile({ username: newUsername });
+    if (result.success) {
+      console.log("Profil mis à jour");
+    }
+  };
+
+  if (loading) return <p>Chargement...</p>;
+  if (error) return <p>Erreur: {error}</p>;
+
+  return (
+    <div>
+      <h1>Bienvenue, {user?.username}</h1>
+      <button onClick={() => handleUpdateProfile("Nouveau nom")}>
+        Mettre à jour
+      </button>
+    </div>
+  );
+}
+```
+
+### useLinks
+
+Gère la liste des liens courts et leurs opérations CRUD.
+
+**Signature:**
+
+```ts
+const {
+  links,             // Link[] - Liste des liens
+  currentLink,       // Link | null - Lien actuellement sélectionné
+  loading,           // boolean - Opération en cours?
+  error,             // string | null - Message d'erreur
+  pagination,        // { page, limit, total } - Informations de pagination
+  fetchLinks,        // async function - Charger les liens (pagination)
+  createLink,        // async function - Créer un nouveau lien
+  getLink,           // async function - Récupérer un lien spécifique
+  updateLink,        // async function - Mettre à jour un lien
+  deleteLink         // async function - Supprimer un lien
+} = useLinks(true);  // autoFetch: true par défaut
+```
+
+**Exemple:**
+
+```tsx
+import { useLinks } from "../hooks";
+
+function LinksPage() {
+  const { links, createLink, deleteLink, loading, error } = useLinks();
+
+  const handleCreateLink = async (url: string) => {
+    const result = await createLink({
+      originalUrl: url,
+      title: "Mon lien",
+    });
+    if (result.success) {
+      console.log("Lien créé:", result.link.shortCode);
+    }
+  };
+
+  const handleDelete = async (linkId: string) => {
+    const result = await deleteLink(linkId);
+    if (result.success) {
+      console.log("Lien supprimé");
+    }
+  };
+
+  return (
+    <div>
+      <h1>Mes liens ({links.length})</h1>
+      {error && <p className="error">{error}</p>}
+      {links.map((link) => (
+        <div key={link.id}>
+          <p>{link.originalUrl}</p>
+          <p>Code: {link.shortCode}</p>
+          <p>Clics: {link.clicks}</p>
+          <button onClick={() => handleDelete(link.id)} disabled={loading}>
+            Supprimer
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+```
+
+### useAdmin
+
+Gère les opérations d'administration (nécessite le rôle 'admin').
+
+**Signature:**
+
+```ts
+const {
+  users,             // AdminUser[] - Liste des utilisateurs
+  stats,             // AdminStats | null - Statistiques du système
+  loading,           // boolean - Opération en cours?
+  error,             // string | null - Message d'erreur
+  pagination,        // { page, limit, total } - Informations de pagination
+  getAllUsers,       // async function - Charger les utilisateurs (pagination)
+  getUserById,       // async function - Récupérer un utilisateur
+  updateUser,        // async function - Mettre à jour un utilisateur
+  deleteUser,        // async function - Supprimer un utilisateur
+  getStats           // async function - Charger les statistiques
+} = useAdmin();
+```
+
+**Exemple:**
+
+```tsx
+import { useAdmin } from "../hooks";
+
+function AdminDashboard() {
+  const { users, stats, getAllUsers, deleteUser, loading } = useAdmin();
+
+  // Charger les utilisateurs au montage
+  useEffect(() => {
+    getAllUsers(1, 10); // page 1, 10 par page
+  }, []);
+
+  const handleDeleteUser = async (userId: string) => {
+    if (confirm("Êtes-vous sûr?")) {
+      const result = await deleteUser(userId);
+      if (result.success) {
+        console.log("Utilisateur supprimé");
+      }
+    }
+  };
+
+  return (
+    <div>
+      <h1>Tableau de bord Admin</h1>
+      {stats && (
+        <div>
+          <p>Utilisateurs: {stats.totalUsers}</p>
+          <p>Liens: {stats.totalLinks}</p>
+          <p>Clics: {stats.totalClicks}</p>
+        </div>
+      )}
+      <table>
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>Nom</th>
+            <th>Rôle</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {users.map((user) => (
+            <tr key={user.id}>
+              <td>{user.email}</td>
+              <td>{user.username}</td>
+              <td>{user.role}</td>
+              <td>
+                <button onClick={() => handleDeleteUser(user.id)} disabled={loading}>
+                  Supprimer
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+```
+
+## 🌐 Contextes
+
+### AuthContext
+
+Fournit l'état d'authentification global à toute l'application.
+
+**Utilisation:**
+
+```tsx
+import { useAuthContext } from "../contexts";
+
+function Navigation() {
+  const { isAuthenticated, isAdmin, user, logout } = useAuthContext();
+
+  if (!isAuthenticated) {
+    return <nav>Pas connecté</nav>;
+  }
+
+  return (
+    <nav>
+      <p>Bienvenue, {user?.username}</p>
+      {isAdmin && <p>Mode Admin</p>}
+      <button onClick={logout}>Déconnexion</button>
+    </nav>
+  );
+}
+```
+
+## 💡 Exemples d'utilisation
+
+### Exemple 1: Page de connexion complète
+
+```tsx
+import { useAuth } from "../hooks";
+import { useNavigate } from "react-router-dom";
+import { useEffect } from "react";
+
+function LoginPage() {
+  const navigate = useNavigate();
+  const { login, loading, error, isAuthenticated } = useAuth();
+
+  useEffect(() => {
+    // Rediriger si déjà connecté
+    if (isAuthenticated) {
+      navigate("/dashboard");
+    }
+  }, [isAuthenticated]);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    const email = formData.get("email") as string;
+    const password = formData.get("password") as string;
+
+    const result = await login(email, password);
+    if (result.success) {
+      navigate("/dashboard");
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <input type="email" name="email" required />
+      <input type="password" name="password" required />
+      {error && <p className="error">{error}</p>}
+      <button type="submit" disabled={loading}>
+        {loading ? "Connexion..." : "Se connecter"}
+      </button>
+    </form>
+  );
+}
+```
+
+### Exemple 2: Composant protégé par authentification
+
+```tsx
+import { useAuthContext } from "../contexts";
+import { Navigate } from "react-router-dom";
+
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, loading } = useAuthContext();
+
+  if (loading) {
+    return <p>Vérification de l'authentification...</p>;
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" />;
+  }
+
+  return <>{children}</>;
+}
+```
+
+### Exemple 3: Dashboard avec liens et profil
+
+```tsx
+import { useUser, useLinks } from "../hooks";
+
+function Dashboard() {
+  const { user, loading: userLoading } = useUser();
+  const { links, createLink, loading: linksLoading } = useLinks();
+
+  const handleCreateLink = async (url: string) => {
+    const result = await createLink({ originalUrl: url });
+    if (result.success) {
+      alert(`Lien créé: ${result.link.shortCode}`);
+    }
+  };
+
+  if (userLoading) return <p>Chargement du profil...</p>;
+
+  return (
+    <div>
+      <h1>Tableau de bord de {user?.username}</h1>
+      <section>
+        <h2>Créer un lien</h2>
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          const url = e.currentTarget.url.value;
+          handleCreateLink(url);
+        }}>
+          <input type="url" name="url" placeholder="https://example.com" required />
+          <button type="submit" disabled={linksLoading}>
+            Créer
+          </button>
+        </form>
+      </section>
+      <section>
+        <h2>Mes liens ({links.length})</h2>
+        {links.map((link) => (
+          <div key={link.id}>
+            <p>{link.originalUrl}</p>
+            <p>Short code: {link.shortCode}</p>
+            <p>Clics: {link.clicks}</p>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+```
+
+## 🔧 Points clés
+
+1. **Tous les hooks gèrent le loading et les erreurs** - Toujours afficher un état de chargement et gérer les erreurs
+2. **Chaque hook a son propre état** - Ils ne partagent pas l'état entre eux
+3. **AuthProvider au niveau racine** - Envelopper l'application entière pour que l'authentification soit globale
+4. **Tokens automatiquement injectés** - L'apiClient injecte le token JWT à chaque requête
+5. **Les hooks se montent automatiquement** - useAuth et useUser chargent les données au montage (configurable)
+
+## 📞 Support
+
+Pour des questions sur l'intégration, voir les fichiers:
+- [docs/FRONTEND_GUIDE.md](../../docs/FRONTEND_GUIDE.md) - Guide frontend complet
+- [docs/API_DETAILED.md](../../docs/API_DETAILED.md) - Documentation des endpoints API

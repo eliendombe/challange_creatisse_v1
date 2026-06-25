@@ -1,0 +1,214 @@
+import { useState } from 'react';
+import { apiClient } from '../api/client';
+
+interface AdminUser {
+  id: string;
+  email: string;
+  username: string;
+  role: string;
+  createdAt: string;
+  linksCount: number;
+  totalClicks: number;
+}
+
+interface AdminStats {
+  totalUsers: number;
+  totalLinks: number;
+  totalClicks: number;
+  timestamp?: string;
+}
+
+interface UpdateUserPayload {
+  email?: string;
+  username?: string;
+  role?: string;
+}
+
+interface AdminState {
+  users: AdminUser[];
+  stats: AdminStats | null;
+  loading: boolean;
+  error: string | null;
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+  };
+}
+
+/**
+ * useAdmin Hook
+ * Gère les opérations d'administration des utilisateurs
+ * Nécessite le rôle 'admin'
+ */
+export function useAdmin() {
+  const [state, setState] = useState<AdminState>({
+    users: [],
+    stats: null,
+    loading: false,
+    error: null,
+    pagination: {
+      page: 1,
+      limit: 10,
+      total: 0,
+    },
+  });
+
+  // Récupérer la liste de tous les utilisateurs
+  const getAllUsers = async (page: number = 1, limit: number = 10) => {
+    try {
+      setState((prev) => ({ ...prev, loading: true, error: null }));
+
+      const data = await apiClient.getAllUsers(page, limit);
+
+      setState({
+        users: data.users || [],
+        stats: state.stats,
+        loading: false,
+        error: null,
+        pagination: {
+          page: data.pagination?.page || page,
+          limit: data.pagination?.limit || limit,
+          total: data.pagination?.total || 0,
+        },
+      });
+
+      return data;
+    } catch (error: any) {
+      console.error('Failed to fetch users:', error);
+      setState((prev) => ({
+        ...prev,
+        loading: false,
+        error: error.message || 'Failed to fetch users',
+      }));
+      return null;
+    }
+  };
+
+  // Récupérer un utilisateur spécifique
+  const getUserById = async (userId: string) => {
+    try {
+      setState((prev) => ({ ...prev, loading: true, error: null }));
+
+      const response = await apiClient.getUserById(userId);
+
+      setState((prev) => ({
+        ...prev,
+        loading: false,
+        error: null,
+      }));
+
+      return response.user || null;
+    } catch (error: any) {
+      console.error('Failed to fetch user:', error);
+      setState((prev) => ({
+        ...prev,
+        loading: false,
+        error: error.message || 'Failed to fetch user',
+      }));
+      return null;
+    }
+  };
+
+  // Mettre à jour un utilisateur
+  const updateUser = async (userId: string, updates: UpdateUserPayload) => {
+    try {
+      setState((prev) => ({ ...prev, loading: true, error: null }));
+
+      const response = await apiClient.updateUserAsAdmin(userId, updates);
+      const updatedUser = response.user;
+
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((user) =>
+          user.id === userId
+            ? {
+                ...user,
+                email: updatedUser.email || user.email,
+                username: updatedUser.username || user.username,
+                role: updatedUser.role || user.role,
+              }
+            : user
+        ),
+        loading: false,
+        error: null,
+      }));
+
+      return { success: true, user: updatedUser };
+    } catch (error: any) {
+      const errorMessage = error.message || 'Failed to update user';
+      setState((prev) => ({
+        ...prev,
+        loading: false,
+        error: errorMessage,
+      }));
+
+      return { success: false, error: errorMessage };
+    }
+  };
+
+  // Supprimer un utilisateur
+  const deleteUser = async (userId: string) => {
+    try {
+      setState((prev) => ({ ...prev, loading: true, error: null }));
+
+      await apiClient.deleteUserAsAdmin(userId);
+
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.filter((user) => user.id !== userId),
+        loading: false,
+        error: null,
+      }));
+
+      return { success: true };
+    } catch (error: any) {
+      const errorMessage = error.message || 'Failed to delete user';
+      setState((prev) => ({
+        ...prev,
+        loading: false,
+        error: errorMessage,
+      }));
+
+      return { success: false, error: errorMessage };
+    }
+  };
+
+  // Récupérer les statistiques d'administration
+  const getStats = async () => {
+    try {
+      setState((prev) => ({ ...prev, loading: true, error: null }));
+
+      const response = await apiClient.getStats();
+      const stats = response.data || null;
+
+      setState((prev) => ({
+        ...prev,
+        stats,
+        loading: false,
+        error: null,
+      }));
+
+      return stats;
+    } catch (error: any) {
+      console.error('Failed to fetch stats:', error);
+      setState((prev) => ({
+        ...prev,
+        loading: false,
+        error: error.message || 'Failed to fetch stats',
+      }));
+      return null;
+    }
+  };
+
+  return {
+    ...state,
+    getAllUsers,
+    getUserById,
+    updateUser,
+    deleteUser,
+    getStats,
+  };
+}
+
+export default useAdmin;
